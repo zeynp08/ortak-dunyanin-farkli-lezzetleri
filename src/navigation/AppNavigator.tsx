@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { FavorilerEkrani } from '../screens/FavorilerEkrani';
+import { GirisEkrani } from '../screens/GirisEkrani';
 import { KesfetEkrani } from '../screens/KesfetEkrani';
 import { ProfilEkrani } from '../screens/ProfilEkrani';
 import { TarifDetayEkrani } from '../screens/TarifDetayEkrani';
@@ -18,7 +19,7 @@ import { Tarif } from '../types';
 type SekmeAdi = 'Kesfet' | 'TarifEkle' | 'Favoriler' | 'Profil';
 
 const SEKMELER: { key: SekmeAdi; etiket: string; ikon: string }[] = [
-  { key: 'Kesfet', etiket: 'Keşfet', ikon: '🌍' },
+  { key: 'Kesfet', etiket: 'Ana Sayfa', ikon: '🌍' },
   { key: 'TarifEkle', etiket: 'Ekle', ikon: '➕' },
   { key: 'Favoriler', etiket: 'Favoriler', ikon: '♥' },
   { key: 'Profil', etiket: 'Profil', ikon: '👤' },
@@ -53,6 +54,7 @@ const kayitliFavorileriYaz = (idler: string[]) => {
 };
 
 export const AppNavigator: React.FC = () => {
+  const [kullaniciEposta, setKullaniciEposta] = useState<string | null>(null);
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('Kesfet');
   const [tarifler, setTarifler] = useState<Tarif[]>(YEREL_TARIFLER);
   const [favoriIdler, setFavoriIdler] = useState<string[]>(() =>
@@ -114,6 +116,19 @@ export const AppNavigator: React.FC = () => {
     setSeciliTarif(null);
     setAktifSekme(sekme);
   };
+
+  if (!kullaniciEposta) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <GirisEkrani
+          onGirisBasarili={(eposta) => {
+            setKullaniciEposta(eposta);
+            setAktifSekme('Kesfet');
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
