@@ -10,23 +10,28 @@ import {
 import { KaynakUlke, Tarif } from '../types';
 
 interface ProfilEkraniProps {
+  kullaniciEposta: string;
   tarifler: Tarif[];
   favoriIdler: string[];
   onTarifEklemeyeGit?: () => void;
   onFavorilereGit?: () => void;
+  onCikisYap?: () => void;
 }
 
 const ULKELER: KaynakUlke[] = ['Türkiye', 'İtalya', 'Meksika', 'Japonya'];
 
 export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
+  kullaniciEposta,
   tarifler,
   favoriIdler,
   onTarifEklemeyeGit,
   onFavorilereGit,
+  onCikisYap,
 }) => {
   const kullaniciTarifleri = tarifler.filter(
     (tarif) => tarif.kaynak === 'firestore'
   );
+  const misafirMi = kullaniciEposta === 'misafir@ortaklezzetler.app';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -38,9 +43,13 @@ export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
           <View style={styles.avatar}>
             <Text style={styles.avatarMetni}>🍽️</Text>
           </View>
-          <Text style={styles.isim}>Mutfak Defteri</Text>
+          <Text style={styles.isim}>
+            {misafirMi ? 'Misafir Kullanıcı' : kullaniciEposta}
+          </Text>
           <Text style={styles.altBaslik}>
-            Ortak Dünyanın Farklı Lezzetleri
+            {misafirMi
+              ? 'Misafir Oturumu • Ortak Dünyanın Farklı Lezzetleri'
+              : `Aktif Hesap: ${kullaniciEposta}`}
           </Text>
           <Text style={styles.aciklama}>
             4 farklı ülke mutfağından seçkileri keşfet, favorilerine ekle ve
@@ -102,6 +111,16 @@ export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
             </TouchableOpacity>
           )}
         </View>
+
+        {onCikisYap && (
+          <TouchableOpacity
+            style={styles.cikisButon}
+            onPress={onCikisYap}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.cikisButonMetni}>Çıkış Yap</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -113,7 +132,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F6F7F9',
   },
   icerik: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 20,
     paddingBottom: 24,
     gap: 14,
   },
@@ -141,12 +161,14 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '800',
     color: '#1E3A5F',
+    textAlign: 'center',
   },
   altBaslik: {
     fontSize: 13,
     fontWeight: '600',
     color: '#475569',
-    marginTop: 2,
+    marginTop: 4,
+    textAlign: 'center',
   },
   aciklama: {
     fontSize: 13,
@@ -244,6 +266,19 @@ const styles = StyleSheet.create({
   },
   ikincilButonMetni: {
     color: '#1E3A5F',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  cikisButon: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  cikisButonMetni: {
+    color: '#DC2626',
     fontSize: 14,
     fontWeight: '700',
   },

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Platform,
   SafeAreaView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -55,6 +57,7 @@ const kayitliFavorileriYaz = (idler: string[]) => {
 
 export const AppNavigator: React.FC = () => {
   const [kullaniciEposta, setKullaniciEposta] = useState<string | null>(null);
+  const [gecisMesaji, setGecisMesaji] = useState<string>('');
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('Kesfet');
   const [tarifler, setTarifler] = useState<Tarif[]>(YEREL_TARIFLER);
   const [favoriIdler, setFavoriIdler] = useState<string[]>(() =>
@@ -67,6 +70,14 @@ export const AppNavigator: React.FC = () => {
   useEffect(() => {
     kayitliFavorileriYaz(favoriIdler);
   }, [favoriIdler]);
+
+  useEffect(() => {
+    if (!gecisMesaji) return;
+    const zamanlayici = setTimeout(() => {
+      setGecisMesaji('');
+    }, 3000);
+    return () => clearTimeout(zamanlayici);
+  }, [gecisMesaji]);
 
   const favoriToggle = (tarifId: string) => {
     setFavoriIdler((onceki) =>
@@ -117,6 +128,13 @@ export const AppNavigator: React.FC = () => {
     setAktifSekme(sekme);
   };
 
+  const cikisYap = () => {
+    setSeciliTarif(null);
+    setAktifSekme('Kesfet');
+    setGecisMesaji('');
+    setKullaniciEposta(null);
+  };
+
   if (!kullaniciEposta) {
     return (
       <SafeAreaView style={styles.container}>
@@ -124,6 +142,12 @@ export const AppNavigator: React.FC = () => {
           onGirisBasarili={(eposta) => {
             setKullaniciEposta(eposta);
             setAktifSekme('Kesfet');
+            setSeciliTarif(null);
+            setGecisMesaji(
+              eposta === 'misafir@ortaklezzetler.app'
+                ? 'Misafir oturumu açıldı.'
+                : `Hoş geldin, ${eposta}`
+            );
           }}
         />
       </SafeAreaView>
@@ -132,6 +156,12 @@ export const AppNavigator: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
+      {gecisMesaji ? (
+        <View style={styles.gecisBanner}>
+          <Text style={styles.gecisBannerMetni}>{gecisMesaji}</Text>
+        </View>
+      ) : null}
+
       <View style={styles.ekranAlani}>
         {seciliTarif ? (
           <TarifDetayEkrani
@@ -170,10 +200,12 @@ export const AppNavigator: React.FC = () => {
 
             {aktifSekme === 'Profil' && (
               <ProfilEkrani
+                kullaniciEposta={kullaniciEposta}
                 tarifler={tarifler}
                 favoriIdler={favoriIdler}
                 onTarifEklemeyeGit={() => sekmeDegistir('TarifEkle')}
                 onFavorilereGit={() => sekmeDegistir('Favoriler')}
+                onCikisYap={cikisYap}
               />
             )}
           </>
@@ -208,6 +240,28 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F6F7F9',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 24 : 8,
+  },
+  gecisBanner: {
+    backgroundColor: '#1E3A5F',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    marginHorizontal: 12,
+    marginTop: 56,
+    marginBottom: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 42,
+    zIndex: 10,
+  },
+  gecisBannerMetni: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   ekranAlani: {
     flex: 1,
