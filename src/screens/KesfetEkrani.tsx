@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -10,7 +11,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { TarifKarti } from '../components/TarifKarti';
+import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
+import { db } from '../firebaseConfig';
 import { KaynakUlke, Tarif } from '../types';
 
 type FiltreUlke = 'Tümü' | KaynakUlke;
@@ -33,6 +37,18 @@ interface KesfetEkraniProps {
   apiDurumMesaji?: string;
 }
 
+const normalizeUlke = (ulke: unknown): KaynakUlke => {
+  if (
+    ulke === 'Türkiye' ||
+    ulke === 'İtalya' ||
+    ulke === 'Meksika' ||
+    ulke === 'Japonya'
+  ) {
+    return ulke;
+  }
+  return 'Türkiye';
+};
+
 export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
   tarifler,
   favoriIdler,
@@ -44,11 +60,101 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
 }) => {
   const [seciliUlke, setSeciliUlke] = useState<FiltreUlke>('Tümü');
   const [aramaMetni, setAramaMetni] = useState<string>('');
+  const [firestoreTarifler, setFirestoreTarifler] = useState<Tarif[]>([]);
+  const [firestoreYukleniyor, setFirestoreYukleniyor] = useState<boolean>(false);
+  const [firestoreDurum, setFirestoreDurum] = useState<string>('');
+
+  const firestoreTarifleriGetir = useCallback(async () => {
+    setFirestoreYukleniyor(true);
+    try {
+      const q = query(collection(db, 'tarifler'), orderBy('createdAt', 'desc'));
+      const snap = await getDocs(q);
+
+      const cekilenler: Tarif[] = snap.docs.map((docSnap) => {
+        const data = docSnap.data() as Record<string, any>;
+        return {
+          id: docSnap.id,
+          ad: String(data.ad ?? data.reklam ?? 'İsimsiz Tarif'),
+          ulke: normalizeUlke(data.ulke),
+          aciklama: String(data.aciklama ?? data.Açıklama ?? ''),
+          sure: String(data.sure ?? '25 dk'),
+          kalori: String(data.kalori ?? '400 kcal'),
+          gorsel: String(data.gorsel ?? ''),
+          malzemeler: Array.isArray(data.malzemeler)
+            ? data.malzemeler.map(String)
+            : [],
+          adimlar: Array.isArray(data.adimlar)
+            ? data.adimlar.map(String)
+            : Array.isArray(data.öğeler)
+              ? data.öğeler.map(String)
+              : [],
+          kaynak: 'firestore',
+        } as Tarif;
+      });
+
+      setFirestoreTarifler(cekilenler);
+      setFirestoreDurum(
+        cekilenler.length > 0
+          ? `Firestore'dan ${cekilenler.length} tarif yüklendi.`
+          : ''
+      );
+    } catch {
+      try {
+        const snap = await getDocs(collection(db, 'tarifler'));
+        const cekilenler: Tarif[] = snap.docs.map((docSnap) => {
+          const data = docSnap.data() as Record<string, any>;
+          return {
+            id: docSnap.id,
+            ad: String(data.ad ?? data.reklam ?? 'İsimsiz Tarif'),
+            ulke: normalizeUlke(data.ulke),
+            aciklama: String(data.aciklama ?? data.Açıklama ?? ''),
+            sure: String(data.sure ?? '25 dk'),
+            kalori: String(data.kalori ?? '400 kcal'),
+            gorsel: String(data.gorsel ?? ''),
+            malzemeler: Array.isArray(data.malzemeler)
+              ? data.malzemeler.map(String)
+              : [],
+            adimlar: Array.isArray(data.adimlar)
+              ? data.adimlar.map(String)
+              : Array.isArray(data.öğeler)
+                ? data.öğeler.map(String)
+                : [],
+            kaynak: 'firestore',
+          } as Tarif;
+        });
+        setFirestoreTarifler(cekilenler);
+      } catch {
+        setFirestoreDurum("Firestore'dan tarifler okunamadı.");
+      }
+    } finally {
+      setFirestoreYukleniyor(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    firestoreTarifleriGetir();
+  }, [firestoreTarifleriGetir]);
+
+  const birlesikTarifler = useMemo(() => {
+    const harita = new Map<string, Tarif>();
+
+    for (const tarif of firestoreTarifler) {
+      harita.set(tarif.id, tarif);
+    }
+
+    for (const tarif of tarifler) {
+      if (!harita.has(tarif.id)) {
+        harita.set(tarif.id, tarif);
+      }
+    }
+
+    return Array.from(harita.values());
+  }, [firestoreTarifler, tarifler]);
 
   const filtrelenmisTarifler = useMemo(() => {
     const aranan = aramaMetni.trim().toLowerCase();
 
-    return tarifler.filter((tarif) => {
+    return birlesikTarifler.filter((tarif) => {
       const ulkeUygun = seciliUlke === 'Tümü' || tarif.ulke === seciliUlke;
       const metinUygun =
         !aranan ||
@@ -58,12 +164,14 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
 
       return ulkeUygun && metinUygun;
     });
-  }, [tarifler, seciliUlke, aramaMetni]);
+  }, [birlesikTarifler, seciliUlke, aramaMetni]);
 
   const filtreleriSifirla = () => {
     setSeciliUlke('Tümü');
     setAramaMetni('');
   };
+
+  const durumMetni = apiDurumMesaji || firestoreDurum;
 
   const listeBasligi = (
     <View style={styles.ustAlan}>
@@ -76,9 +184,9 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
         </View>
       </View>
 
-      {apiDurumMesaji ? (
+      {durumMetni ? (
         <View style={styles.durumKutu}>
-          <Text style={styles.durumMetni}>{apiDurumMesaji}</Text>
+          <Text style={styles.durumMetni}>{durumMetni}</Text>
         </View>
       ) : null}
 
@@ -87,7 +195,7 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
         <TextInput
           style={styles.aramaInput}
           placeholder="Yemek adı, açıklama veya malzeme ara..."
-          placeholderTextColor="#7C8594"
+          placeholderTextColor={COLORS.textMuted}
           value={aramaMetni}
           onChangeText={setAramaMetni}
           autoCapitalize="none"
@@ -102,20 +210,35 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
         )}
       </View>
 
-      {onApiTarifCek && (
+      <View style={styles.aksiyonSatir}>
+        {onApiTarifCek && (
+          <TouchableOpacity
+            style={[styles.apiButon, apiYukleniyor && styles.apiButonPasif]}
+            onPress={onApiTarifCek}
+            disabled={apiYukleniyor}
+            activeOpacity={0.75}
+          >
+            {apiYukleniyor ? (
+              <ActivityIndicator size="small" color={COLORS.surface} />
+            ) : (
+              <Text style={styles.apiButonMetni}>+ API'den Çek</Text>
+            )}
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
-          style={[styles.apiButon, apiYukleniyor && styles.apiButonPasif]}
-          onPress={onApiTarifCek}
-          disabled={apiYukleniyor}
+          style={[styles.yenileButon, firestoreYukleniyor && styles.apiButonPasif]}
+          onPress={firestoreTarifleriGetir}
+          disabled={firestoreYukleniyor}
           activeOpacity={0.75}
         >
-          {apiYukleniyor ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+          {firestoreYukleniyor ? (
+            <ActivityIndicator size="small" color={COLORS.accent} />
           ) : (
-            <Text style={styles.apiButonMetni}>+ API'den Çek</Text>
+            <Text style={styles.yenileButonMetni}>↻ Firestore Yenile</Text>
           )}
         </TouchableOpacity>
-      )}
+      </View>
 
       <ScrollView
         horizontal
@@ -173,6 +296,14 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
           extraData={{ favoriIdler, seciliUlke, aramaMetni }}
           contentContainerStyle={styles.listeIcerik}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={firestoreYukleniyor}
+              onRefresh={firestoreTarifleriGetir}
+              tintColor={COLORS.primary}
+              colors={[COLORS.primary]}
+            />
+          }
           renderItem={({ item }) => (
             <TarifKarti
               tarif={item}
@@ -190,121 +321,141 @@ export const KesfetEkrani: React.FC<KesfetEkraniProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F7F9',
+    backgroundColor: COLORS.background,
   },
   ustAlan: {
-    paddingTop: 14,
+    paddingTop: SPACING.md + 2,
     paddingBottom: 6,
   },
   baslikSatir: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 8,
+    gap: SPACING.sm + 2,
+    marginBottom: SPACING.sm,
   },
   baslikSol: {
     flex: 1,
   },
   ustBaslik: {
-    color: '#1E3A5F',
-    fontSize: 20,
+    color: COLORS.textPrimary,
+    fontSize: FONT_SIZES.xl,
     fontWeight: '800',
   },
   altBaslik: {
-    color: '#475569',
-    fontSize: 12,
+    color: COLORS.textSecondary,
+    fontSize: FONT_SIZES.xs,
     marginTop: 2,
   },
+  aksiyonSatir: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.sm + 2,
+    flexWrap: 'wrap',
+  },
   apiButon: {
-    backgroundColor: '#1E3A5F',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.md + 2,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
-    alignSelf: 'flex-start',
+  },
+  yenileButon: {
+    backgroundColor: COLORS.accent + '14',
+    borderWidth: 1,
+    borderColor: COLORS.accent + '44',
+    paddingHorizontal: SPACING.md + 2,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   apiButonPasif: {
     opacity: 0.75,
   },
   apiButonMetni: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: COLORS.surface,
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+  },
+  yenileButonMetni: {
+    color: COLORS.accent,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '700',
   },
   durumKutu: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 10,
+    borderColor: COLORS.primary + '33',
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    marginBottom: SPACING.sm + 2,
   },
   durumMetni: {
-    color: '#1E3A5F',
-    fontSize: 12,
+    color: COLORS.primary,
+    fontSize: FONT_SIZES.xs,
     fontWeight: '600',
   },
   aramaKutu: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E5E9F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
     height: 42,
-    marginBottom: 10,
+    marginBottom: SPACING.sm + 2,
   },
   aramaIkon: {
-    fontSize: 14,
-    marginRight: 8,
+    fontSize: FONT_SIZES.md,
+    marginRight: SPACING.sm,
   },
   aramaInput: {
     flex: 1,
-    fontSize: 14,
-    color: '#18202C',
+    fontSize: FONT_SIZES.md,
+    color: COLORS.textPrimary,
   },
   temizleButon: {
-    fontSize: 14,
-    color: '#64748B',
+    fontSize: FONT_SIZES.md,
+    color: COLORS.textMuted,
     fontWeight: '700',
-    paddingLeft: 8,
+    paddingLeft: SPACING.sm,
   },
   filtreSatir: {
     flexDirection: 'row',
-    gap: 8,
-    paddingBottom: 4,
+    gap: SPACING.sm,
+    paddingBottom: SPACING.xs,
   },
   filtreChip: {
-    paddingHorizontal: 14,
+    paddingHorizontal: SPACING.md + 2,
     paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E5E9F0',
+    borderColor: COLORS.border,
   },
   filtreChipAktif: {
-    backgroundColor: '#1E3A5F',
-    borderColor: '#1E3A5F',
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   filtreChipMetni: {
-    fontSize: 13,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '600',
-    color: '#475569',
+    color: COLORS.textSecondary,
   },
   filtreChipMetniAktif: {
-    color: '#FFFFFF',
+    color: COLORS.surface,
     fontWeight: '700',
   },
   listeIcerik: {
-    padding: 16,
-    paddingTop: 4,
-    paddingBottom: 24,
-    gap: 12,
+    padding: SPACING.lg,
+    paddingTop: SPACING.xs,
+    paddingBottom: SPACING.xl,
+    gap: SPACING.md,
   },
   bosAlani: {
     flex: 1,
@@ -313,27 +464,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   bosBaslik: {
-    fontSize: 17,
+    fontSize: FONT_SIZES.lg,
     fontWeight: '700',
-    color: '#18202C',
+    color: COLORS.textPrimary,
     marginBottom: 6,
   },
   bosAciklama: {
-    fontSize: 13,
-    color: '#475569',
+    fontSize: FONT_SIZES.sm,
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 19,
   },
   sifirlaButon: {
-    backgroundColor: '#1E3A5F',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    marginTop: 14,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm + 2,
+    marginTop: SPACING.md + 2,
   },
   sifirlaButonMetni: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: COLORS.surface,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '700',
   },
 });

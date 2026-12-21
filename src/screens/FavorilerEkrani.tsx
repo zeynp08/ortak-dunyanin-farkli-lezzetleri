@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { TarifKarti } from '../components/TarifKarti';
+import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
 import { Tarif } from '../types';
 
 interface FavorilerEkraniProps {
@@ -80,28 +81,28 @@ export const FavorilerEkrani: React.FC<FavorilerEkraniProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F7F9',
+    backgroundColor: COLORS.background,
   },
   ustAlan: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 8,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md + 2,
+    paddingBottom: SPACING.sm,
   },
   ustBaslik: {
-    color: '#1E3A5F',
-    fontSize: 20,
+    color: COLORS.primary,
+    fontSize: FONT_SIZES.xl,
     fontWeight: '800',
   },
   altBaslik: {
-    color: '#475569',
-    fontSize: 13,
+    color: COLORS.textSecondary,
+    fontSize: FONT_SIZES.sm,
     marginTop: 2,
   },
   listeIcerik: {
-    padding: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
-    gap: 12,
+    padding: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xl,
+    gap: SPACING.md,
   },
   bosAlani: {
     flex: 1,
@@ -111,31 +112,31 @@ const styles = StyleSheet.create({
   },
   bosIkon: {
     fontSize: 36,
-    color: '#DC2626',
-    marginBottom: 8,
+    color: COLORS.favorite,
+    marginBottom: SPACING.sm,
   },
   bosBaslik: {
-    fontSize: 17,
+    fontSize: FONT_SIZES.lg,
     fontWeight: '700',
-    color: '#18202C',
+    color: COLORS.textPrimary,
     marginBottom: 6,
   },
   bosAciklama: {
-    fontSize: 13,
-    color: '#475569',
+    fontSize: FONT_SIZES.sm,
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 19,
   },
   kesfetButon: {
-    backgroundColor: '#1E3A5F',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    marginTop: 16,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.lg + 2,
+    paddingVertical: SPACING.sm + 3,
+    marginTop: SPACING.lg,
   },
   kesfetButonMetni: {
-    color: '#FFFFFF',
-    fontSize: 14,
+    color: COLORS.surface,
+    fontSize: FONT_SIZES.md,
     fontWeight: '700',
   },
 });

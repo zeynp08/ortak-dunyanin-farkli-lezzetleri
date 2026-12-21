@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
+  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { loginUser, registerUser } from '../authService';
+import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
 
 interface GirisEkraniProps {
   onGirisBasarili: (eposta: string) => void;
@@ -17,254 +20,192 @@ interface GirisEkraniProps {
 export const GirisEkrani: React.FC<GirisEkraniProps> = ({
   onGirisBasarili,
 }) => {
+  const [kayitModu, setKayitModu] = useState<boolean>(false);
   const [eposta, setEposta] = useState<string>('');
   const [sifre, setSifre] = useState<string>('');
-  const [sifreGizli, setSifreGizli] = useState<boolean>(true);
   const [hataMesaji, setHataMesaji] = useState<string>('');
+  const [yukleniyor, setYukleniyor] = useState<boolean>(false);
 
-  const girisKontrolEt = () => {
+  const formuGonder = async () => {
+    if (yukleniyor) return;
+
     const temizEposta = eposta.trim();
+    const temizSifre = sifre.trim();
 
-    if (!temizEposta || !sifre.trim()) {
-      setHataMesaji('Lütfen e-posta ve şifre alanlarını doldur.');
+    if (!temizEposta || !temizEposta.includes('@')) {
+      setHataMesaji('Geçerli bir e-posta adresi girmelisin.');
       return;
     }
 
-    if (!temizEposta.includes('@') || !temizEposta.includes('.')) {
-      setHataMesaji('Lütfen geçerli bir e-posta adresi gir.');
-      return;
-    }
-
-    if (sifre.length < 4) {
-      setHataMesaji('Şifre en az 4 karakter olmalı.');
+    if (temizSifre.length < 6) {
+      setHataMesaji('Şifre en az 6 karakter olmalıdır.');
       return;
     }
 
     setHataMesaji('');
-    onGirisBasarili(temizEposta);
-  };
+    setYukleniyor(true);
 
-  const misafirGiris = () => {
-    setHataMesaji('');
-    onGirisBasarili('misafir@ortaklezzetler.app');
+    try {
+      const user = kayitModu
+        ? await registerUser(temizEposta, temizSifre)
+        : await loginUser(temizEposta, temizSifre);
+
+      onGirisBasarili(user.email ?? temizEposta);
+    } catch (error: any) {
+      const kod = error?.code ? ` (${error.code})` : '';
+      setHataMesaji(
+        kayitModu
+          ? `Kayıt işlemi başarısız${kod}. Bilgilerini kontrol et.`
+          : `Giriş işlemi başarısız${kod}. E-posta veya şifre hatalı.`
+      );
+    } finally {
+      setYukleniyor(false);
+    }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.icerik}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.icerik}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.ustBolum}>
-          <View style={styles.rozet}>
-            <Text style={styles.rozetMetni}>4 Ülke • 12 Tarif</Text>
+        <Text style={styles.baslik}>Ortak Dünyanın Farklı Lezzetleri</Text>
+        <Text style={styles.altBaslik}>
+          {kayitModu ? 'Yeni hesap oluştur' : 'Hesabına giriş yap'}
+        </Text>
+
+        {hataMesaji ? (
+          <View style={styles.hataKutusu}>
+            <Text style={styles.hataMetni}>{hataMesaji}</Text>
           </View>
-          <Text style={styles.uygulamaAdi}>Ortak Dünyanın Farklı Lezzetleri</Text>
-          <Text style={styles.altBaslik}>
-            Dünya mutfaklarından tarifleri keşfetmek ve kendi mutfak defterini
-            oluşturmak için giriş yap.
-          </Text>
-        </View>
+        ) : null}
 
         <View style={styles.kart}>
-          <Text style={styles.kartBaslik}>Giriş Yap</Text>
+          <Text style={styles.etiket}>E-posta</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="ornek@mail.com"
+            placeholderTextColor={COLORS.textMuted}
+            value={eposta}
+            onChangeText={setEposta}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
 
-          <View style={styles.alanGrubu}>
-            <Text style={styles.etiket}>E-posta</Text>
-            <TextInput
-              style={styles.girdi}
-              placeholder="ornek@mail.com"
-              placeholderTextColor="#94A3B8"
-              value={eposta}
-              onChangeText={(text) => {
-                setEposta(text);
-                if (hataMesaji) setHataMesaji('');
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <View style={styles.alanGrubu}>
-            <View style={styles.etiketSatir}>
-              <Text style={styles.etiket}>Şifre</Text>
-              <TouchableOpacity
-                onPress={() => setSifreGizli((onceki) => !onceki)}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.gosterGizleMetni}>
-                  {sifreGizli ? 'Göster' : 'Gizle'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-            <TextInput
-              style={styles.girdi}
-              placeholder="••••••••"
-              placeholderTextColor="#94A3B8"
-              value={sifre}
-              onChangeText={(text) => {
-                setSifre(text);
-                if (hataMesaji) setHataMesaji('');
-              }}
-              secureTextEntry={sifreGizli}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          {hataMesaji ? (
-            <View style={styles.hataKutu}>
-              <Text style={styles.hataMetni}>{hataMesaji}</Text>
-            </View>
-          ) : null}
+          <Text style={styles.etiket}>Şifre</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="En az 6 karakter"
+            placeholderTextColor={COLORS.textMuted}
+            value={sifre}
+            onChangeText={setSifre}
+            secureTextEntry
+          />
 
           <TouchableOpacity
-            style={styles.girisButon}
-            onPress={girisKontrolEt}
+            style={[styles.buton, yukleniyor && styles.butonPasif]}
+            onPress={formuGonder}
+            disabled={yukleniyor}
             activeOpacity={0.85}
           >
-            <Text style={styles.girisButonMetni}>Giriş Yap</Text>
+            {yukleniyor ? (
+              <ActivityIndicator color={COLORS.surface} />
+            ) : (
+              <Text style={styles.butonMetni}>
+                {kayitModu ? 'Kayıt Ol' : 'Giriş Yap'}
+              </Text>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.misafirButon}
-            onPress={misafirGiris}
-            activeOpacity={0.8}
+            style={styles.gecisButon}
+            onPress={() => {
+              setHataMesaji('');
+              setKayitModu((prev) => !prev);
+            }}
           >
-            <Text style={styles.misafirButonMetni}>
-              Misafir Olarak Devam Et
+            <Text style={styles.gecisMetni}>
+              {kayitModu
+                ? 'Zaten hesabın var mı? Giriş yap'
+                : 'Hesabın yok mu? Kayıt ol'}
             </Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F6F7F9',
-  },
-  icerik: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 20,
-    gap: 18,
-  },
-  ustBolum: {
-    alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  rozet: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
-    marginBottom: 10,
-  },
-  rozetMetni: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1E3A5F',
-  },
-  uygulamaAdi: {
-    fontSize: 22,
+  container: { flex: 1, backgroundColor: COLORS.background },
+  icerik: { flex: 1, justifyContent: 'center', padding: SPACING.lg + 4 },
+  baslik: {
+    color: COLORS.primary,
+    fontSize: FONT_SIZES.xl + 2,
     fontWeight: '800',
-    color: '#18202C',
     textAlign: 'center',
   },
   altBaslik: {
-    fontSize: 14,
-    color: '#475569',
+    color: COLORS.textSecondary,
+    fontSize: FONT_SIZES.md,
     textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 6,
+    marginTop: SPACING.xs,
+    marginBottom: SPACING.lg + 2,
   },
-  kart: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
+  hataKutusu: {
+    backgroundColor: COLORS.danger + '18',
     borderWidth: 1,
-    borderColor: '#E5E9F0',
-    gap: 14,
-  },
-  kartBaslik: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#1E3A5F',
-  },
-  alanGrubu: {
-    gap: 6,
-  },
-  etiketSatir: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  etiket: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#18202C',
-  },
-  gosterGizleMetni: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1E3A5F',
-  },
-  girdi: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: '#18202C',
-  },
-  hataKutu: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderColor: COLORS.danger,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
   },
   hataMetni: {
-    fontSize: 13,
+    color: COLORS.danger,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '600',
-    color: '#DC2626',
   },
-  girisButon: {
-    backgroundColor: '#1E3A5F',
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  girisButonMetni: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  misafirButon: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: 'center',
+  kart: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md + 2,
+    padding: SPACING.lg + 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: COLORS.border,
   },
-  misafirButonMetni: {
-    fontSize: 13,
+  etiket: {
+    color: COLORS.textPrimary,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '700',
-    color: '#1E3A5F',
+    marginBottom: 6,
+    marginTop: SPACING.sm,
+  },
+  input: {
+    backgroundColor: COLORS.surfaceSoft,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md - 1,
+    fontSize: FONT_SIZES.md,
+    color: COLORS.textPrimary,
+  },
+  buton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACING.md + 2,
+    alignItems: 'center',
+    marginTop: SPACING.lg + 2,
+  },
+  butonPasif: { opacity: 0.7 },
+  butonMetni: {
+    color: COLORS.surface,
+    fontSize: FONT_SIZES.base,
+    fontWeight: '700',
+  },
+  gecisButon: { marginTop: SPACING.md + 2, alignItems: 'center' },
+  gecisMetni: {
+    color: COLORS.primary,
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '600',
   },
 });

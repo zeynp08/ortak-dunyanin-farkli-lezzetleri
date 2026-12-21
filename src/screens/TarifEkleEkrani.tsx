@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -11,6 +12,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
+import { auth, db } from '../firebaseConfig';
 import { KaynakUlke, Tarif } from '../types';
 
 const KAYNAK_ULKELER: KaynakUlke[] = ['İtalya', 'Meksika', 'Japonya', 'Türkiye'];
@@ -34,8 +38,11 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
   const [malzemelerMetni, setMalzemelerMetni] = useState<string>('');
   const [adimlarMetni, setAdimlarMetni] = useState<string>('');
   const [hataMesaji, setHataMesaji] = useState<string>('');
+  const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
 
-  const formuDogrulaVeKaydet = () => {
+  const formuDogrulaVeKaydet = async () => {
+    if (kaydediliyor) return;
+
     const temizAd = ad.trim();
     const temizAciklama = aciklama.trim();
     const temizSure = sure.trim();
@@ -88,32 +95,62 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
     }
 
     setHataMesaji('');
+    setKaydediliyor(true);
 
-    const yeniTarif: Tarif = {
-      id: `tarif-${Date.now()}`,
-      ulke,
-      ad: temizAd,
-      aciklama: temizAciklama,
-      sure: temizSure,
-      kalori: temizKalori,
-      puan: '5.0',
-      gorsel: temizGorsel || VARSAYILAN_GORSEL,
-      malzemeler: malzemelerListesi,
-      adimlar: adimlarListesi,
-      kaynak: 'firestore',
-    };
+    const gorselUrl = temizGorsel || VARSAYILAN_GORSEL;
+    const aktifKullanici = auth.currentUser;
 
-    onTarifEkle(yeniTarif);
+    try {
+      const docRef = await addDoc(collection(db, 'recipes'), {
+        ulke,
+        ad: temizAd,
+        aciklama: temizAciklama,
+        sure: temizSure,
+        kalori: temizKalori,
+        puan: '5.0',
+        gorsel: gorselUrl,
+        malzemeler: malzemelerListesi,
+        adimlar: adimlarListesi,
+        kaynak: 'firestore',
+        olusturanUid: aktifKullanici?.uid ?? null,
+        olusturanEposta: aktifKullanici?.email ?? 'misafir@ortaklezzetler.app',
+        createdAt: serverTimestamp(),
+      });
 
-    setAd('');
-    setAciklama('');
-    setSure('');
-    setKalori('');
-    setGorsel('');
-    setMalzemelerMetni('');
-    setAdimlarMetni('');
+      const yeniTarif: Tarif = {
+        id: docRef.id,
+        ulke,
+        ad: temizAd,
+        aciklama: temizAciklama,
+        sure: temizSure,
+        kalori: temizKalori,
+        puan: '5.0',
+        gorsel: gorselUrl,
+        malzemeler: malzemelerListesi,
+        adimlar: adimlarListesi,
+        kaynak: 'firestore',
+      };
 
-    Alert.alert('Başarılı', `"${yeniTarif.ad}" tarif listene eklendi.`);
+      onTarifEkle(yeniTarif);
+
+      setAd('');
+      setAciklama('');
+      setSure('');
+      setKalori('');
+      setGorsel('');
+      setMalzemelerMetni('');
+      setAdimlarMetni('');
+
+      Alert.alert('Başarılı', `"${yeniTarif.ad}" Firestore veritabanına kaydedildi.`);
+    } catch (error: any) {
+      console.error('Firestore yazma hatası:', error);
+      const kod = error?.code ? ` (${error.code})` : '';
+      setHataMesaji(
+        `Firestore kaydı başarısız${kod}. Rules/bağlantı ayarını kontrol et.`
+      );
+    } finally {
+      setKaydediliyor(false);
+    }
   };
 
   return (
@@ -128,7 +165,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
         >
           <Text style={styles.ustBaslik}>Yeni Tarif Ekle</Text>
           <Text style={styles.altBaslik}>
-            Kendi mutfağından bir tarifi 4 ülke koleksiyonuna ekle
+            Kendi mutfağından bir tarifi Firestore koleksiyonuna ekle
           </Text>
 
           {hataMesaji ? (
@@ -165,7 +202,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Örn: Fırında Lazanya"
-              placeholderTextColor="#7C8594"
+              placeholderTextColor={COLORS.textMuted}
               value={ad}
               onChangeText={setAd}
             />
@@ -174,7 +211,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
             <TextInput
               style={[styles.input, styles.cokSatirliKisa]}
               placeholder="Yemeğin öne çıkan lezzetini kısaca anlat..."
-              placeholderTextColor="#7C8594"
+              placeholderTextColor={COLORS.textMuted}
               value={aciklama}
               onChangeText={setAciklama}
               multiline
@@ -186,7 +223,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
                 <TextInput
                   style={styles.input}
                   placeholder="Örn: 35 dk"
-                  placeholderTextColor="#7C8594"
+                  placeholderTextColor={COLORS.textMuted}
                   value={sure}
                   onChangeText={setSure}
                 />
@@ -197,7 +234,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
                 <TextInput
                   style={styles.input}
                   placeholder="Örn: 520 kcal"
-                  placeholderTextColor="#7C8594"
+                  placeholderTextColor={COLORS.textMuted}
                   value={kalori}
                   onChangeText={setKalori}
                 />
@@ -208,7 +245,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
             <TextInput
               style={styles.input}
               placeholder="https://... (Boş bırakılırsa varsayılan görsel kullanılır)"
-              placeholderTextColor="#7C8594"
+              placeholderTextColor={COLORS.textMuted}
               value={gorsel}
               onChangeText={setGorsel}
               autoCapitalize="none"
@@ -218,7 +255,7 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
             <TextInput
               style={[styles.input, styles.cokSatirliUzun]}
               placeholder={'200 g makarna\n2 yemek kaşığı zeytinyağı\nTuz ve karabiber'}
-              placeholderTextColor="#7C8594"
+              placeholderTextColor={COLORS.textMuted}
               value={malzemelerMetni}
               onChangeText={setMalzemelerMetni}
               multiline
@@ -228,18 +265,23 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
             <TextInput
               style={[styles.input, styles.cokSatirliUzun]}
               placeholder={'Malzemeleri hazırla.\nOrta ateşte sosu pişir.\nSıcak servis et.'}
-              placeholderTextColor="#7C8594"
+              placeholderTextColor={COLORS.textMuted}
               value={adimlarMetni}
               onChangeText={setAdimlarMetni}
               multiline
             />
 
             <TouchableOpacity
-              style={styles.kaydetButon}
+              style={[styles.kaydetButon, kaydediliyor && styles.kaydetButonPasif]}
               onPress={formuDogrulaVeKaydet}
+              disabled={kaydediliyor}
               activeOpacity={0.85}
             >
-              <Text style={styles.kaydetButonMetni}>Tarifi Kaydet</Text>
+              {kaydediliyor ? (
+                <ActivityIndicator color={COLORS.surface} />
+              ) : (
+                <Text style={styles.kaydetButonMetni}>Tarifi Kaydet</Text>
+              )}
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -249,116 +291,96 @@ export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F6F7F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  icerik: {
-    padding: 16,
-    paddingBottom: 24,
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  icerik: { padding: SPACING.lg, paddingBottom: SPACING.xl },
   ustBaslik: {
-    color: '#1E3A5F',
-    fontSize: 20,
+    color: COLORS.primary,
+    fontSize: FONT_SIZES.xl,
     fontWeight: '800',
   },
   altBaslik: {
-    color: '#475569',
-    fontSize: 13,
+    color: COLORS.textSecondary,
+    fontSize: FONT_SIZES.sm,
     marginTop: 2,
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   hataKutusu: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.danger + '18',
     borderWidth: 1,
-    borderColor: '#DC2626',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
+    borderColor: COLORS.danger,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
   },
   hataMetni: {
-    color: '#DC2626',
-    fontSize: 13,
+    color: COLORS.danger,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '600',
   },
   kart: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md + 2,
+    padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E5E9F0',
+    borderColor: COLORS.border,
   },
   etiket: {
-    color: '#18202C',
-    fontSize: 13,
+    color: COLORS.textPrimary,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '700',
     marginBottom: 6,
-    marginTop: 8,
+    marginTop: SPACING.sm,
   },
   ulkeSatir: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 4,
+    gap: SPACING.sm,
+    marginBottom: SPACING.xs,
   },
   ulkeChip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: SPACING.md,
     paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#F1F5F9',
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceSoft,
     borderWidth: 1,
-    borderColor: '#E5E9F0',
+    borderColor: COLORS.border,
   },
   ulkeChipAktif: {
-    backgroundColor: '#1E3A5F',
-    borderColor: '#1E3A5F',
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   ulkeChipMetni: {
-    color: '#475569',
-    fontSize: 13,
+    color: COLORS.textSecondary,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '600',
   },
-  ulkeChipMetniAktif: {
-    color: '#FFFFFF',
-  },
+  ulkeChipMetniAktif: { color: COLORS.surface },
   input: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: COLORS.surfaceSoft,
     borderWidth: 1,
-    borderColor: '#E5E9F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#18202C',
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    fontSize: FONT_SIZES.md,
+    color: COLORS.textPrimary,
   },
-  cokSatirliKisa: {
-    minHeight: 70,
-    textAlignVertical: 'top',
-  },
-  cokSatirliUzun: {
-    minHeight: 96,
-    textAlignVertical: 'top',
-  },
-  yanYana: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  yarim: {
-    flex: 1,
-  },
+  cokSatirliKisa: { minHeight: 70, textAlignVertical: 'top' },
+  cokSatirliUzun: { minHeight: 96, textAlignVertical: 'top' },
+  yanYana: { flexDirection: 'row', gap: SPACING.md },
+  yarim: { flex: 1 },
   kaydetButon: {
-    backgroundColor: '#1E3A5F',
-    borderRadius: 10,
-    paddingVertical: 14,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACING.md + 2,
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: SPACING.lg,
   },
+  kaydetButonPasif: { opacity: 0.7 },
   kaydetButonMetni: {
-    color: '#FFFFFF',
-    fontSize: 15,
+    color: COLORS.surface,
+    fontSize: FONT_SIZES.base,
     fontWeight: '700',
   },
 });
