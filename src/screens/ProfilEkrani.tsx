@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -7,8 +8,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
-import { KaynakUlke, Tarif } from '../types';
+import { FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
+import { Tarif } from '../types';
 
 interface ProfilEkraniProps {
   kullaniciEposta: string;
@@ -19,19 +20,30 @@ interface ProfilEkraniProps {
   onCikisYap?: () => void;
 }
 
-const ULKELER: KaynakUlke[] = ['Türkiye', 'İtalya', 'Meksika', 'Japonya'];
+const PALETTE = {
+  bg: '#EFE9E2',
+  surface: '#FCF9F6',
+  glassSurface: 'rgba(252, 249, 246, 0.12)',
+  surfaceSoft: 'rgba(244, 239, 234, 0.24)',
+  primary: '#4A2636',
+  ink: '#2B191C',
+  muted: '#7A6860',
+  softInk: '#8B7C74',
+  border: 'rgba(58, 29, 43, 0.12)',
+  borderStrong: 'rgba(58, 29, 43, 0.26)',
+  dangerBg: '#F9ECEC',
+  dangerBorder: 'rgba(138, 46, 56, 0.35)',
+  dangerInk: '#8A2E38',
+};
 
 export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
   kullaniciEposta,
   tarifler,
   favoriIdler,
-  onTarifEklemeyeGit,
   onFavorilereGit,
   onCikisYap,
 }) => {
-  const kullaniciTarifleri = tarifler.filter(
-    (tarif) => tarif.kaynak === 'firestore'
-  );
+  const kullaniciTarifleri = tarifler.filter((t) => t.kaynak === 'firestore');
   const misafirMi = kullaniciEposta === 'misafir@ortaklezzetler.app';
 
   return (
@@ -40,6 +52,14 @@ export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
         contentContainerStyle={styles.icerik}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.bolumBaslikKutu}>
+          <View style={styles.baslikAltSatir}>
+            <Text style={styles.ustBaslik}>Profilim</Text>
+            <Text style={styles.ayiriciNokta}>·</Text>
+            <Text style={styles.altBaslik}>Ortak Dünyanın Farklı Lezzetleri</Text>
+          </View>
+        </View>
+
         <View style={styles.profilKart}>
           <View style={styles.avatar}>
             <Text style={styles.avatarMetni}>🍽️</Text>
@@ -47,15 +67,12 @@ export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
           <Text style={styles.isim}>
             {misafirMi ? 'Misafir Kullanıcı' : kullaniciEposta}
           </Text>
-          <Text style={styles.altBaslik}>
+          <Text style={styles.kartAltBaslik}>
             {misafirMi
-              ? 'Misafir Oturumu • Ortak Dünyanın Farklı Lezzetleri'
+              ? 'Misafir Oturumu · Ortak Dünyanın Farklı Lezzetleri'
               : `Aktif Hesap: ${kullaniciEposta}`}
           </Text>
-          <Text style={styles.aciklama}>
-            4 farklı ülke mutfağından seçkileri keşfet, favorilerine ekle ve
-            kendi tariflerini koleksiyona dahil et.
-          </Text>
+          <Text style={styles.aciklama}>Favorilerim ve Kendi Tariflerim</Text>
         </View>
 
         <View style={styles.istatistikSatir}>
@@ -75,33 +92,7 @@ export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
           </View>
         </View>
 
-        <View style={styles.bolumKart}>
-          <Text style={styles.bolumBaslik}>Ülke Mutfakları Dağılımı</Text>
-
-          {ULKELER.map((ulke) => {
-            const adet = tarifler.filter((t) => t.ulke === ulke).length;
-            return (
-              <View key={ulke} style={styles.ulkeSatir}>
-                <Text style={styles.ulkeAdi}>{ulke}</Text>
-                <View style={styles.rozet}>
-                  <Text style={styles.rozetMetni}>{adet} tarif</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
         <View style={styles.aksiyonSatir}>
-          {onTarifEklemeyeGit && (
-            <TouchableOpacity
-              style={styles.birincilButon}
-              onPress={onTarifEklemeyeGit}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.birincilButonMetni}>+ Yeni Tarif Ekle</Text>
-            </TouchableOpacity>
-          )}
-
           {onFavorilereGit && (
             <TouchableOpacity
               style={styles.ikincilButon}
@@ -111,175 +102,150 @@ export const ProfilEkrani: React.FC<ProfilEkraniProps> = ({
               <Text style={styles.ikincilButonMetni}>Favorileri Gör</Text>
             </TouchableOpacity>
           )}
-        </View>
 
-        {onCikisYap && (
-          <TouchableOpacity
-            style={styles.cikisButon}
-            onPress={onCikisYap}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.cikisButonMetni}>Çıkış Yap</Text>
-          </TouchableOpacity>
-        )}
+          {onCikisYap && (
+            <TouchableOpacity
+              style={styles.cikisButon}
+              onPress={onCikisYap}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.cikisButonMetni}>Çıkış Yap</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  container: { flex: 1, backgroundColor: PALETTE.bg },
   icerik: {
+    width: '100%',
+    maxWidth: 860,
+    alignSelf: 'center',
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg + 4,
-    paddingBottom: SPACING.xl,
-    gap: SPACING.md + 2,
+    paddingBottom: SPACING.xl + 36,
+    gap: SPACING.md + 4,
   },
+  bolumBaslikKutu: {
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.border,
+    paddingTop: 4,
+    paddingBottom: SPACING.md,
+  },
+  baslikAltSatir: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  ustBaslik: {
+    color: PALETTE.ink,
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  ayiriciNokta: { color: '#9C857B', fontSize: 16 },
+  altBaslik: { color: PALETTE.muted, fontSize: 13, fontWeight: '500' },
   profilKart: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md + 2,
+    backgroundColor: PALETTE.glassSurface,
+    borderRadius: RADIUS.lg,
     padding: SPACING.lg + 2,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.border,
   },
   avatar: {
     width: 60,
     height: 60,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.primarySoft,
+    backgroundColor: PALETTE.glassSurface,
+    borderWidth: 1,
+    borderColor: PALETTE.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.sm + 2,
   },
-  avatarMetni: {
-    fontSize: 28,
-  },
+  avatarMetni: { fontSize: 28 },
   isim: {
     fontSize: FONT_SIZES.lg + 2,
     fontWeight: '800',
-    color: COLORS.primary,
+    color: PALETTE.ink,
     textAlign: 'center',
   },
-  altBaslik: {
+  kartAltBaslik: {
     fontSize: FONT_SIZES.sm,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: PALETTE.muted,
     marginTop: SPACING.xs,
     textAlign: 'center',
   },
   aciklama: {
     fontSize: FONT_SIZES.sm,
-    color: COLORS.textMuted,
+    color: PALETTE.softInk,
     textAlign: 'center',
     lineHeight: 19,
     marginTop: SPACING.sm,
+    maxWidth: 460,
   },
-  istatistikSatir: {
-    flexDirection: 'row',
-    gap: SPACING.sm + 2,
-  },
+  istatistikSatir: { flexDirection: 'row', gap: SPACING.sm + 2 },
   istatistikKart: {
     flex: 1,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
+    backgroundColor: PALETTE.glassSurface,
+    borderRadius: RADIUS.lg,
     paddingVertical: SPACING.md + 2,
     paddingHorizontal: SPACING.sm + 2,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.border,
   },
   istatistikSayi: {
     fontSize: FONT_SIZES.xl,
     fontWeight: '800',
-    color: COLORS.primary,
+    color: PALETTE.primary,
   },
   istatistikEtiket: {
     fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
+    color: PALETTE.muted,
     fontWeight: '600',
     marginTop: 2,
   },
-  bolumKart: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md + 2,
-    padding: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  bolumBaslik: {
-    fontSize: FONT_SIZES.base,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.sm + 2,
-  },
-  ulkeSatir: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: SPACING.sm + 1,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceSoft,
-  },
-  ulkeAdi: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-  rozet: {
-    backgroundColor: COLORS.primarySoft,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.pill,
-  },
-  rozetMetni: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
   aksiyonSatir: {
     flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: SPACING.sm + 2,
-  },
-  birincilButon: {
-    flex: 1,
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.sm,
-    paddingVertical: SPACING.md + 1,
-    alignItems: 'center',
-  },
-  birincilButonMetni: {
-    color: COLORS.surface,
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
+    paddingTop: SPACING.xs,
   },
   ikincilButon: {
-    flex: 1,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.sm,
+    width: 190,
+    backgroundColor: PALETTE.surface,
+    borderRadius: RADIUS.pill,
     paddingVertical: SPACING.md + 1,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: PALETTE.borderStrong,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   ikincilButonMetni: {
-    color: COLORS.primary,
+    color: PALETTE.primary,
     fontSize: FONT_SIZES.sm,
     fontWeight: '700',
   },
   cikisButon: {
-    backgroundColor: COLORS.danger + '12',
-    borderRadius: RADIUS.sm,
-    paddingVertical: SPACING.md,
+    width: 190,
+    backgroundColor: PALETTE.dangerBg,
+    borderRadius: RADIUS.pill,
+    paddingVertical: SPACING.md + 1,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.danger + '40',
+    borderColor: PALETTE.dangerBorder,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   cikisButonMetni: {
-    color: COLORS.danger,
+    color: PALETTE.dangerInk,
     fontSize: FONT_SIZES.sm,
     fontWeight: '700',
   },

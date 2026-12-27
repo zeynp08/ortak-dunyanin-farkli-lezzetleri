@@ -1,27 +1,38 @@
 import React from 'react';
 import {
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
+import { FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
 import { Tarif } from '../types';
 
 interface TarifDetayEkraniProps {
   tarif: Tarif;
-  favorideMi: boolean;
+  favorideMi?: boolean;
   onGeriDon: () => void;
-  onFavoriToggle: (tarifId: string) => void;
+  onFavoriToggle?: (tarifId: string) => void;
 }
+
+const PALETTE = {
+  bg: '#EFE9E2',
+  glassSurface: 'rgba(252, 249, 246, 0.10)',
+  surfaceSoft: 'rgba(244, 239, 234, 0.22)',
+  primary: '#4A2636',
+  ink: '#2B191C',
+  muted: '#7A6860',
+  softInk: '#8B7C74',
+  border: 'rgba(74, 38, 54, 0.10)',
+  borderStrong: 'rgba(74, 38, 54, 0.24)',
+};
 
 export const TarifDetayEkrani: React.FC<TarifDetayEkraniProps> = ({
   tarif,
-  favorideMi,
   onGeriDon,
-  onFavoriToggle,
 }) => {
   const malzemeler = tarif.malzemeler ?? [];
   const adimlar = tarif.adimlar ?? [];
@@ -32,80 +43,90 @@ export const TarifDetayEkrani: React.FC<TarifDetayEkraniProps> = ({
         contentContainerStyle={styles.icerik}
         showsVerticalScrollIndicator={false}
       >
-        <Image
-          source={{ uri: tarif.gorsel }}
-          style={styles.gorsel}
-          resizeMode="cover"
-        />
-
-        <View style={styles.aksiyonSatir}>
-          <TouchableOpacity
-            style={styles.geriButon}
-            onPress={onGeriDon}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.geriButonMetni}>← Geri</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.favoriButon, favorideMi && styles.favoriButonAktif]}
-            onPress={() => onFavoriToggle(tarif.id)}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[
-                styles.favoriButonMetni,
-                favorideMi && styles.favoriButonMetniAktif,
-              ]}
-            >
-              {favorideMi ? '♥ Favoride' : '♡ Favoriye Ekle'}
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.gorselAlan}>
+          <Image
+            source={{ uri: tarif.gorsel }}
+            style={styles.gorsel}
+            resizeMode="cover"
+          />
         </View>
 
-        <View style={styles.baslikKart}>
+        <View style={styles.baslikAlan}>
           <View style={styles.ulkeRozet}>
             <Text style={styles.ulkeRozetMetni}>{tarif.ulke}</Text>
           </View>
 
-          <Text style={styles.baslik}>{tarif.ad}</Text>
+          <View style={styles.baslikSatir}>
+            <Text style={styles.baslik}>{tarif.ad}</Text>
+            <TouchableOpacity
+              style={styles.geriOkButon}
+              onPress={onGeriDon}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Geri dön"
+            >
+              <Text style={styles.geriOkMetni}>←</Text>
+            </TouchableOpacity>
+          </View>
+
           <Text style={styles.aciklama}>{tarif.aciklama}</Text>
 
-          <View style={styles.metaSatir}>
-            <View style={styles.metaKutu}>
-              <Text style={styles.metaEtiket}>Süre</Text>
+          <View style={styles.metaSerit}>
+            <View style={styles.metaHucre}>
+              <Text style={styles.metaEtiket}>SÜRE</Text>
               <Text style={styles.metaDeger}>{tarif.sure}</Text>
             </View>
 
-            <View style={styles.metaKutu}>
-              <Text style={styles.metaEtiket}>Kalori</Text>
+            <View style={styles.metaAyirici} />
+
+            <View style={styles.metaHucre}>
+              <Text style={styles.metaEtiket}>KALORİ</Text>
               <Text style={styles.metaDeger}>{tarif.kalori}</Text>
             </View>
 
-            <View style={styles.metaKutu}>
-              <Text style={styles.metaEtiket}>Puan</Text>
-              <Text style={styles.metaDeger}>⭐ {tarif.puan}</Text>
+            <View style={styles.metaAyirici} />
+
+            <View style={styles.metaHucre}>
+              <Text style={styles.metaEtiket}>PUAN</Text>
+              <Text style={styles.metaDeger}>{tarif.puan ?? '4.8'}</Text>
             </View>
           </View>
         </View>
 
-        <View style={styles.bolumKart}>
-          <Text style={styles.bolumBaslik}>Malzemeler</Text>
-          {malzemeler.map((malzeme, index) => (
-            <View key={`${malzeme}-${index}`} style={styles.listeSatir}>
-              <Text style={styles.maddeIsareti}>•</Text>
-              <Text style={styles.listeMetni}>{malzeme}</Text>
-            </View>
-          ))}
+        <View style={styles.bolumCamKart}>
+          <View style={styles.bolumBaslikSatir}>
+            <Text style={styles.bolumBaslik}>Malzemeler</Text>
+            <Text style={styles.bolumAdet}>{malzemeler.length} kalem</Text>
+          </View>
+
+          <View style={styles.malzemeIzgara}>
+            {malzemeler.map((malzeme, index) => (
+              <View key={`${malzeme}-${index}`} style={styles.malzemeHucre}>
+                <Text style={styles.maddeIsareti}>—</Text>
+                <Text style={styles.listeMetni}>{malzeme}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
-        <View style={styles.bolumKart}>
-          <Text style={styles.bolumBaslik}>Hazırlanış Adımları</Text>
+        <View style={styles.bolumCamKart}>
+          <View style={styles.bolumBaslikSatir}>
+            <Text style={styles.bolumBaslik}>Hazırlanış Adımları</Text>
+            <Text style={styles.bolumAdet}>{adimlar.length} adım</Text>
+          </View>
+
           {adimlar.map((adim, index) => (
-            <View key={`${adim}-${index}`} style={styles.adimSatir}>
-              <View style={styles.adimNumara}>
-                <Text style={styles.adimNumaraMetni}>{index + 1}</Text>
-              </View>
+            <View
+              key={`${adim}-${index}`}
+              style={[
+                styles.adimSatir,
+                index < adimlar.length - 1 && styles.satirCizgi,
+              ]}
+            >
+              <Text style={styles.adimNumaraMetni}>
+                {String(index + 1).padStart(2, '0')}
+              </Text>
               <Text style={styles.adimMetni}>{adim}</Text>
             </View>
           ))}
@@ -118,170 +139,195 @@ export const TarifDetayEkrani: React.FC<TarifDetayEkraniProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: PALETTE.bg,
   },
   icerik: {
-    padding: SPACING.lg,
-    paddingBottom: SPACING.xl + 4,
-    gap: SPACING.md + 2,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xl + 40,
+    gap: SPACING.lg + 2,
+  },
+  geriOkButon: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  geriOkMetni: {
+    fontSize: 26,
+    fontWeight: '600',
+    lineHeight: 28,
+    color: PALETTE.primary,
+  },
+  gorselAlan: {
+    width: '100%',
+    alignSelf: 'flex-start',
+    height: 235,
+    maxHeight: 260,
+    borderRadius: RADIUS.lg,
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
   },
   gorsel: {
     width: '100%',
-    height: 210,
-    borderRadius: RADIUS.md + 2,
-    backgroundColor: COLORS.surfaceSoft,
+    height: '100%',
+    borderRadius: RADIUS.lg,
+    backgroundColor: 'transparent',
+    ...(Platform.OS === 'web'
+      ? ({ objectFit: 'cover', objectPosition: 'center' } as any)
+      : null),
   },
-  aksiyonSatir: {
+  baslikAlan: {
+    width: '100%',
+    alignSelf: 'flex-start',
+    gap: 6,
+  },
+  ulkeRozet: {
+    alignSelf: 'flex-start',
+    backgroundColor: PALETTE.surfaceSoft,
+    paddingHorizontal: SPACING.sm + 4,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+    marginBottom: 4,
+  },
+  ulkeRozetMetni: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: PALETTE.primary,
+    textTransform: 'uppercase',
+  },
+  baslikSatir: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.md,
   },
-  geriButon: {
-    paddingHorizontal: SPACING.md + 2,
-    paddingVertical: 9,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  geriButonMetni: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  favoriButon: {
-    paddingHorizontal: SPACING.md + 2,
-    paddingVertical: 9,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  favoriButonAktif: {
-    backgroundColor: COLORS.favorite + '16',
-    borderColor: COLORS.favorite + '55',
-  },
-  favoriButonMetni: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  favoriButonMetniAktif: {
-    color: COLORS.favorite,
-  },
-  baslikKart: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md + 2,
-    padding: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  ulkeRozet: {
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.primarySoft,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.pill,
-    marginBottom: SPACING.sm,
-  },
-  ulkeRozetMetni: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
   baslik: {
-    fontSize: FONT_SIZES.xl + 1,
+    flex: 1,
+    fontSize: 30,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: PALETTE.ink,
+    letterSpacing: -0.4,
   },
   aciklama: {
     fontSize: FONT_SIZES.md,
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-    marginTop: 6,
+    color: PALETTE.muted,
+    lineHeight: 22,
   },
-  metaSatir: {
+  metaSerit: {
     flexDirection: 'row',
-    gap: SPACING.sm + 2,
-    marginTop: SPACING.md + 2,
-  },
-  metaKutu: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceSoft,
-    borderRadius: RADIUS.sm + 2,
-    paddingVertical: SPACING.sm + 2,
-    paddingHorizontal: SPACING.sm,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    marginTop: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: PALETTE.border,
+  },
+  metaHucre: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  metaAyirici: {
+    width: 1,
+    height: 28,
+    backgroundColor: PALETTE.border,
   },
   metaEtiket: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.6,
+    color: PALETTE.softInk,
   },
   metaDeger: {
-    fontSize: FONT_SIZES.md,
-    color: COLORS.primary,
-    fontWeight: '800',
-    marginTop: 2,
+    fontSize: FONT_SIZES.base,
+    fontWeight: '700',
+    color: PALETTE.primary,
   },
-  bolumKart: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md + 2,
-    padding: SPACING.lg,
+  bolumCamKart: {
+    width: '100%',
+    backgroundColor: PALETTE.glassSurface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg + 2,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.border,
+  },
+  bolumBaslikSatir: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+    marginBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.borderStrong,
   },
   bolumBaslik: {
-    fontSize: FONT_SIZES.lg - 1,
+    fontSize: FONT_SIZES.lg,
     fontWeight: '800',
-    color: COLORS.primary,
-    marginBottom: SPACING.sm + 2,
+    color: PALETTE.ink,
+    letterSpacing: -0.2,
   },
-  listeSatir: {
+  bolumAdet: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: PALETTE.softInk,
+  },
+  malzemeIzgara: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: 5,
-    gap: SPACING.sm,
+    flexWrap: 'wrap',
+    columnGap: 28,
+  },
+  malzemeHucre: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    width: '47%',
+    minWidth: 260,
+    flexGrow: 1,
+    paddingVertical: 11,
+    gap: SPACING.sm + 2,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.border,
+  },
+  satirCizgi: {
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.border,
   },
   maddeIsareti: {
-    fontSize: FONT_SIZES.base,
-    fontWeight: '800',
-    color: COLORS.accent,
-    lineHeight: 20,
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: PALETTE.primary,
   },
   listeMetni: {
     flex: 1,
     fontSize: FONT_SIZES.md,
-    color: COLORS.textPrimary,
-    lineHeight: 20,
+    color: PALETTE.ink,
+    lineHeight: 21,
   },
   adimSatir: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: 7,
-    gap: SPACING.sm + 2,
-  },
-  adimNumara: {
-    width: 24,
-    height: 24,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
+    alignItems: 'baseline',
+    paddingVertical: 12,
+    gap: SPACING.md,
   },
   adimNumaraMetni: {
-    fontSize: FONT_SIZES.xs,
+    width: 28,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '800',
-    color: COLORS.surface,
+    letterSpacing: 0.6,
+    color: PALETTE.primary,
   },
   adimMetni: {
     flex: 1,
     fontSize: FONT_SIZES.md,
-    color: COLORS.textPrimary,
-    lineHeight: 21,
+    color: PALETTE.ink,
+    lineHeight: 22,
   },
 });

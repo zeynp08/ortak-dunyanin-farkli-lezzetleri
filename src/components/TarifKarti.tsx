@@ -1,59 +1,83 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
+import {
+  Image,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
 import { Tarif } from '../types';
 
 interface TarifKartiProps {
   tarif: Tarif;
-  favoriMi?: boolean;
   favorideMi?: boolean;
-  onPress: (tarif: Tarif) => void;
-  onFavoriToggle: (tarifId: string) => void;
+  onPress: () => void;
+  onFavoriToggle?: () => void;
 }
+
+const PALETTE = {
+  surface: '#FCF9F6',
+  glassSurface: 'rgba(252, 249, 246, 0.48)',
+  bgWarm: '#EFE9E2',
+  primary: '#4A2636',
+  primarySoft: 'rgba(74, 38, 54, 0.10)',
+  ink: '#2B191C',
+  muted: '#7A6860',
+  amber: '#C48A2A',
+  heart: '#9E3B58',
+  border: 'rgba(58, 29, 43, 0.14)',
+};
 
 export const TarifKarti: React.FC<TarifKartiProps> = ({
   tarif,
-  favoriMi,
-  favorideMi,
+  favorideMi = false,
   onPress,
   onFavoriToggle,
 }) => {
-  const secili = Boolean(favoriMi ?? favorideMi);
-
-  const kalbeBasildi = (e?: { stopPropagation?: () => void }) => {
-    e?.stopPropagation?.();
-    onFavoriToggle(tarif.id);
-  };
-
   return (
     <TouchableOpacity
       style={styles.kart}
-      activeOpacity={0.88}
-      onPress={() => onPress(tarif)}
+      onPress={onPress}
+      activeOpacity={0.86}
     >
-      <Image
-        key={`${tarif.id}-${tarif.gorsel}`}
-        source={{ uri: tarif.gorsel }}
-        style={styles.gorsel}
-        resizeMode="contain"
-      />
+      <View style={styles.gorselKutu}>
+        <Image
+          source={{ uri: tarif.gorsel }}
+          style={styles.gorsel}
+          resizeMode="cover"
+        />
+      </View>
 
-      <View style={styles.icerik}>
+      <View style={styles.govde}>
         <View style={styles.ustSatir}>
           <View style={styles.ulkeRozet}>
             <Text style={styles.ulkeRozetMetni}>{tarif.ulke}</Text>
           </View>
 
-          <View style={styles.puanKutu}>
+          <View style={styles.sagMeta}>
             <Text style={styles.puanMetni}>★ {tarif.puan}</Text>
-            <TouchableOpacity
-              style={styles.favoriButon}
-              onPress={kalbeBasildi}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.favoriIkon}>{secili ? '♥' : '♡'}</Text>
-            </TouchableOpacity>
+            {onFavoriToggle && (
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  onFavoriToggle();
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.75}
+                style={styles.kalpButon}
+              >
+                <Text
+                  style={[
+                    styles.kalpIkon,
+                    favorideMi ? styles.kalpAktif : styles.kalpPasif,
+                  ]}
+                >
+                  {favorideMi ? '♥' : '♡'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -65,8 +89,8 @@ export const TarifKarti: React.FC<TarifKartiProps> = ({
           {tarif.aciklama}
         </Text>
 
-        <View style={styles.altSatir}>
-          <Text style={styles.metaMetni}>⏱ {tarif.sure}</Text>
+        <View style={styles.altMeta}>
+          <Text style={styles.metaMetni}>🕒 {tarif.sure}</Text>
           <Text style={styles.metaMetni}>🔥 {tarif.kalori}</Text>
         </View>
       </View>
@@ -77,79 +101,91 @@ export const TarifKarti: React.FC<TarifKartiProps> = ({
 const styles = StyleSheet.create({
   kart: {
     width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md + 2,
+    backgroundColor: PALETTE.glassSurface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.border,
     overflow: 'hidden',
-    marginBottom: SPACING.md + 2,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  gorselKutu: {
+    width: '100%',
+    height: 210,
+    backgroundColor: PALETTE.bgWarm,
+    overflow: 'hidden',
   },
   gorsel: {
     width: '100%',
-    height: 190,
-    backgroundColor: COLORS.surfaceSoft,
+    height: '100%',
   },
-  icerik: {
+  govde: {
     padding: SPACING.md,
+    gap: 8,
+    backgroundColor: PALETTE.surface,
   },
   ustSatir: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    gap: 8,
   },
   ulkeRozet: {
-    backgroundColor: COLORS.primarySoft,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
+    backgroundColor: PALETTE.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(74, 38, 54, 0.18)',
     borderRadius: RADIUS.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
   ulkeRozetMetni: {
-    color: COLORS.primary,
     fontSize: FONT_SIZES.xs,
     fontWeight: '700',
+    color: PALETTE.primary,
   },
-  puanKutu: {
+  sagMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 10,
   },
   puanMetni: {
-    color: COLORS.rating,
     fontSize: FONT_SIZES.sm,
     fontWeight: '700',
+    color: PALETTE.amber,
   },
-  favoriButon: {
-    paddingHorizontal: SPACING.xs,
-    paddingVertical: 2,
+  kalpButon: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  favoriIkon: {
-    color: COLORS.favorite,
-    fontSize: FONT_SIZES.lg - 1,
-    fontWeight: '700',
+  kalpIkon: {
+    fontSize: 16,
+    lineHeight: 18,
+  },
+  kalpAktif: {
+    color: PALETTE.heart,
+  },
+  kalpPasif: {
+    color: PALETTE.muted,
   },
   baslik: {
-    color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.lg - 1,
+    fontSize: FONT_SIZES.lg,
     fontWeight: '700',
-    marginBottom: SPACING.xs,
+    color: PALETTE.ink,
+    letterSpacing: -0.2,
   },
   aciklama: {
-    color: COLORS.textSecondary,
-    fontSize: FONT_SIZES.md,
+    fontSize: FONT_SIZES.sm,
+    color: PALETTE.muted,
     lineHeight: 20,
-    marginBottom: SPACING.sm,
   },
-  altSatir: {
+  altMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.lg,
+    gap: 16,
+    paddingTop: 4,
   },
   metaMetni: {
-    color: COLORS.textMuted,
     fontSize: FONT_SIZES.xs,
     fontWeight: '600',
+    color: PALETTE.muted,
   },
 });

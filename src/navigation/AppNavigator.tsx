@@ -57,7 +57,6 @@ const kayitliFavorileriYaz = (idler: string[]) => {
 
 export const AppNavigator: React.FC = () => {
   const [kullaniciEposta, setKullaniciEposta] = useState<string | null>(null);
-  const [gecisMesaji, setGecisMesaji] = useState<string>('');
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('Kesfet');
   const [tarifler, setTarifler] = useState<Tarif[]>(YEREL_TARIFLER);
   const [favoriIdler, setFavoriIdler] = useState<string[]>(() =>
@@ -70,14 +69,6 @@ export const AppNavigator: React.FC = () => {
   useEffect(() => {
     kayitliFavorileriYaz(favoriIdler);
   }, [favoriIdler]);
-
-  useEffect(() => {
-    if (!gecisMesaji) return;
-    const zamanlayici = setTimeout(() => {
-      setGecisMesaji('');
-    }, 3000);
-    return () => clearTimeout(zamanlayici);
-  }, [gecisMesaji]);
 
   const favoriToggle = (tarifId: string) => {
     setFavoriIdler((onceki) =>
@@ -131,7 +122,6 @@ export const AppNavigator: React.FC = () => {
   const cikisYap = () => {
     setSeciliTarif(null);
     setAktifSekme('Kesfet');
-    setGecisMesaji('');
     setKullaniciEposta(null);
   };
 
@@ -143,11 +133,6 @@ export const AppNavigator: React.FC = () => {
             setKullaniciEposta(eposta);
             setAktifSekme('Kesfet');
             setSeciliTarif(null);
-            setGecisMesaji(
-              eposta === 'misafir@ortaklezzetler.app'
-                ? 'Misafir oturumu açıldı.'
-                : `Hoş geldin, ${eposta}`
-            );
           }}
         />
       </SafeAreaView>
@@ -156,12 +141,6 @@ export const AppNavigator: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      {gecisMesaji ? (
-        <View style={styles.gecisBanner}>
-          <Text style={styles.gecisBannerMetni}>{gecisMesaji}</Text>
-        </View>
-      ) : null}
-
       <View style={styles.ekranAlani}>
         {seciliTarif ? (
           <TarifDetayEkrani
@@ -222,7 +201,9 @@ export const AppNavigator: React.FC = () => {
               onPress={() => sekmeDegistir(sekme.key)}
               activeOpacity={0.75}
             >
-              <Text style={styles.tabIkon}>{sekme.ikon}</Text>
+              <Text style={[styles.tabIkon, aktif && styles.tabIkonAktif]}>
+                {sekme.ikon}
+              </Text>
               <Text style={[styles.tabEtiket, aktif && styles.tabEtiketAktif]}>
                 {sekme.etiket}
               </Text>
@@ -239,57 +220,42 @@ export default AppNavigator;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F7F9',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 24 : 8,
-  },
-  gecisBanner: {
-    backgroundColor: '#1E3A5F',
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    marginHorizontal: 12,
-    marginTop: 56,
-    marginBottom: 8,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 42,
-    zIndex: 10,
-  },
-  gecisBannerMetni: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
-    textAlign: 'center',
-    includeFontPadding: false,
+    backgroundColor: '#EFE9E2',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 24 : 0,
   },
   ekranAlani: {
     flex: 1,
+    paddingBottom: 6,
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#E5E9F0',
-    paddingVertical: 6,
+    alignItems: 'center',
+    height: 36,
+    backgroundColor: 'rgba(239, 233, 226, 0.90)',
+    paddingHorizontal: 8,
   },
   tabButon: {
     flex: 1,
+    height: '100%',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    gap: 4,
   },
   tabIkon: {
-    fontSize: 17,
+    fontSize: 12,
+    opacity: 0.72,
+  },
+  tabIkonAktif: {
+    opacity: 1,
   },
   tabEtiket: {
-    fontSize: 12,
-    color: '#7C8594',
+    fontSize: 11,
+    color: '#7A6860',
     fontWeight: '600',
-    marginTop: 2,
   },
   tabEtiketAktif: {
-    color: '#1E3A5F',
+    color: '#4A2636',
     fontWeight: '700',
   },
 });

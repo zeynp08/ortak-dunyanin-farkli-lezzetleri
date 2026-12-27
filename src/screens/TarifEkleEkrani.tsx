@@ -1,8 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -12,375 +9,319 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
-import { auth, db } from '../firebaseConfig';
-import { KaynakUlke, Tarif } from '../types';
-
-const KAYNAK_ULKELER: KaynakUlke[] = ['İtalya', 'Meksika', 'Japonya', 'Türkiye'];
-
-const VARSAYILAN_GORSEL =
-  'https://www.themealdb.com/images/media/meals/ustsqw1468250014.jpg';
+import { FONT_SIZES, RADIUS, SPACING } from '../constants/theme';
+import { KaynakUlke } from '../types';
 
 interface TarifEkleEkraniProps {
-  onTarifEkle: (yeniTarif: Tarif) => void;
+  onKaydet?: (payload: {
+    ulke: KaynakUlke;
+    ad: string;
+    aciklama: string;
+    sure: string;
+    kalori: string;
+    gorsel: string;
+    malzemeler: string[];
+  }) => void;
 }
 
-export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({
-  onTarifEkle,
-}) => {
-  const [ad, setAd] = useState<string>('');
-  const [ulke, setUlke] = useState<KaynakUlke>('Türkiye');
-  const [aciklama, setAciklama] = useState<string>('');
-  const [sure, setSure] = useState<string>('');
-  const [kalori, setKalori] = useState<string>('');
-  const [gorsel, setGorsel] = useState<string>('');
-  const [malzemelerMetni, setMalzemelerMetni] = useState<string>('');
-  const [adimlarMetni, setAdimlarMetni] = useState<string>('');
-  const [hataMesaji, setHataMesaji] = useState<string>('');
-  const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
+const ULKELER: KaynakUlke[] = ['Türkiye', 'İtalya', 'Japonya', 'Meksika'];
 
-  const formuDogrulaVeKaydet = async () => {
-    if (kaydediliyor) return;
+const PALETTE = {
+  bg: '#EFE9E2',
+  surface: '#FCF9F6',
+  glassSurface: 'rgba(252, 249, 246, 0.12)',
+  inputBg: 'rgba(252, 249, 246, 0.45)',
+  primary: '#4A2636',
+  ink: '#2B191C',
+  muted: '#7A6860',
+  placeholder: '#9A8B82',
+  border: 'rgba(58, 29, 43, 0.14)',
+  borderStrong: 'rgba(58, 29, 43, 0.28)',
+};
 
-    const temizAd = ad.trim();
-    const temizAciklama = aciklama.trim();
-    const temizSure = sure.trim();
-    const temizKalori = kalori.trim();
+export const TarifEkleEkrani: React.FC<TarifEkleEkraniProps> = ({ onKaydet }) => {
+  const [seciliUlke, setSeciliUlke] = useState<KaynakUlke>('Türkiye');
+  const [ad, setAd] = useState('');
+  const [aciklama, setAciklama] = useState('');
+  const [sure, setSure] = useState('');
+  const [kalori, setKalori] = useState('');
+  const [gorsel, setGorsel] = useState('');
+  const [malzemelerMetni, setMalzemelerMetni] = useState('');
+  const [odakliAlan, setOdakliAlan] = useState<string | null>(null);
 
-    const malzemelerListesi = malzemelerMetni
+  const handleGonder = () => {
+    const malzemeler = malzemelerMetni
       .split('\n')
-      .map((satir) => satir.trim())
-      .filter((satir) => satir.length > 0);
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-    const adimlarListesi = adimlarMetni
-      .split('\n')
-      .map((satir) => satir.trim())
-      .filter((satir) => satir.length > 0);
-
-    if (temizAd.length < 3) {
-      setHataMesaji('Yemek adı en az 3 karakter olmalıdır.');
-      return;
-    }
-
-    if (temizAciklama.length < 10) {
-      setHataMesaji('Kısa açıklama en az 10 karakter olmalıdır.');
-      return;
-    }
-
-    if (!temizSure) {
-      setHataMesaji('Hazırlık süresini girmelisin (ör. 30 dk).');
-      return;
-    }
-
-    if (!temizKalori) {
-      setHataMesaji('Kalori bilgisini girmelisin (ör. 450 kcal).');
-      return;
-    }
-
-    if (malzemelerListesi.length < 2) {
-      setHataMesaji('Her satıra bir malzeme gelecek şekilde en az 2 malzeme yaz.');
-      return;
-    }
-
-    if (adimlarListesi.length < 2) {
-      setHataMesaji('Her satıra bir adım gelecek şekilde en az 2 hazırlık adımı yaz.');
-      return;
-    }
-
-    const temizGorsel = gorsel.trim();
-    if (temizGorsel && !temizGorsel.startsWith('http')) {
-      setHataMesaji('Görsel bağlantısı http veya https ile başlamalıdır.');
-      return;
-    }
-
-    setHataMesaji('');
-    setKaydediliyor(true);
-
-    const gorselUrl = temizGorsel || VARSAYILAN_GORSEL;
-    const aktifKullanici = auth.currentUser;
-
-    try {
-      const docRef = await addDoc(collection(db, 'recipes'), {
-        ulke,
-        ad: temizAd,
-        aciklama: temizAciklama,
-        sure: temizSure,
-        kalori: temizKalori,
-        puan: '5.0',
-        gorsel: gorselUrl,
-        malzemeler: malzemelerListesi,
-        adimlar: adimlarListesi,
-        kaynak: 'firestore',
-        olusturanUid: aktifKullanici?.uid ?? null,
-        olusturanEposta: aktifKullanici?.email ?? 'misafir@ortaklezzetler.app',
-        createdAt: serverTimestamp(),
-      });
-
-      const yeniTarif: Tarif = {
-        id: docRef.id,
-        ulke,
-        ad: temizAd,
-        aciklama: temizAciklama,
-        sure: temizSure,
-        kalori: temizKalori,
-        puan: '5.0',
-        gorsel: gorselUrl,
-        malzemeler: malzemelerListesi,
-        adimlar: adimlarListesi,
-        kaynak: 'firestore',
-      };
-
-      onTarifEkle(yeniTarif);
-
-      setAd('');
-      setAciklama('');
-      setSure('');
-      setKalori('');
-      setGorsel('');
-      setMalzemelerMetni('');
-      setAdimlarMetni('');
-
-      Alert.alert('Başarılı', `"${yeniTarif.ad}" Firestore veritabanına kaydedildi.`);
-    } catch (error: any) {
-      console.error('Firestore yazma hatası:', error);
-      const kod = error?.code ? ` (${error.code})` : '';
-      setHataMesaji(
-        `Firestore kaydı başarısız${kod}. Rules/bağlantı ayarını kontrol et.`
-      );
-    } finally {
-      setKaydediliyor(false);
-    }
+    onKaydet?.({
+      ulke: seciliUlke,
+      ad: ad.trim(),
+      aciklama: aciklama.trim(),
+      sure: sure.trim(),
+      kalori: kalori.trim(),
+      gorsel: gorsel.trim(),
+      malzemeler,
+    });
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <ScrollView
+        contentContainerStyle={styles.icerik}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.icerik}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.ustBaslik}>Yeni Tarif Ekle</Text>
-          <Text style={styles.altBaslik}>
-            Kendi mutfağından bir tarifi Firestore koleksiyonuna ekle
-          </Text>
-
-          {hataMesaji ? (
-            <View style={styles.hataKutusu}>
-              <Text style={styles.hataMetni}>{hataMesaji}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.kart}>
+        <View style={styles.formKart}>
+          <View style={styles.alan}>
             <Text style={styles.etiket}>Ülke Mutfağı *</Text>
             <View style={styles.ulkeSatir}>
-              {KAYNAK_ULKELER.map((item) => {
-                const aktif = ulke === item;
+              {ULKELER.map((ulke) => {
+                const aktif = seciliUlke === ulke;
                 return (
                   <TouchableOpacity
-                    key={item}
-                    style={[styles.ulkeChip, aktif && styles.ulkeChipAktif]}
-                    onPress={() => setUlke(item)}
+                    key={ulke}
+                    style={[styles.ulkeKapsul, aktif && styles.ulkeKapsulAktif]}
+                    onPress={() => setSeciliUlke(ulke)}
+                    activeOpacity={0.82}
                   >
                     <Text
                       style={[
-                        styles.ulkeChipMetni,
-                        aktif && styles.ulkeChipMetniAktif,
+                        styles.ulkeMetni,
+                        aktif && styles.ulkeMetniAktif,
                       ]}
                     >
-                      {item}
+                      {ulke}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
+          </View>
 
+          <View style={styles.alan}>
             <Text style={styles.etiket}>Yemek Adı *</Text>
             <TextInput
-              style={styles.input}
-              placeholder="Örn: Fırında Lazanya"
-              placeholderTextColor={COLORS.textMuted}
               value={ad}
               onChangeText={setAd}
+              placeholder="Örn: Fırında Lazanya"
+              placeholderTextColor={PALETTE.placeholder}
+              onFocus={() => setOdakliAlan('ad')}
+              onBlur={() => setOdakliAlan(null)}
+              style={[
+                styles.input,
+                odakliAlan === 'ad' && styles.inputOdakli,
+              ]}
             />
+          </View>
 
+          <View style={styles.alan}>
             <Text style={styles.etiket}>Kısa Açıklama *</Text>
             <TextInput
-              style={[styles.input, styles.cokSatirliKisa]}
-              placeholder="Yemeğin öne çıkan lezzetini kısaca anlat..."
-              placeholderTextColor={COLORS.textMuted}
               value={aciklama}
               onChangeText={setAciklama}
+              placeholder="Yemeğin öne çıkan lezzetini kısaca anlat..."
+              placeholderTextColor={PALETTE.placeholder}
               multiline
+              textAlignVertical="top"
+              onFocus={() => setOdakliAlan('aciklama')}
+              onBlur={() => setOdakliAlan(null)}
+              style={[
+                styles.input,
+                styles.textarea,
+                odakliAlan === 'aciklama' && styles.inputOdakli,
+              ]}
             />
+          </View>
 
-            <View style={styles.yanYana}>
-              <View style={styles.yarim}>
-                <Text style={styles.etiket}>Süre *</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Örn: 35 dk"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={sure}
-                  onChangeText={setSure}
-                />
-              </View>
-
-              <View style={styles.yarim}>
-                <Text style={styles.etiket}>Kalori *</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Örn: 520 kcal"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={kalori}
-                  onChangeText={setKalori}
-                />
-              </View>
+          <View style={styles.ikiliSatir}>
+            <View style={[styles.alan, styles.yarimAlan]}>
+              <Text style={styles.etiket}>Süre *</Text>
+              <TextInput
+                value={sure}
+                onChangeText={setSure}
+                placeholder="Örn: 35 dk"
+                placeholderTextColor={PALETTE.placeholder}
+                onFocus={() => setOdakliAlan('sure')}
+                onBlur={() => setOdakliAlan(null)}
+                style={[
+                  styles.input,
+                  odakliAlan === 'sure' && styles.inputOdakli,
+                ]}
+              />
             </View>
 
+            <View style={[styles.alan, styles.yarimAlan]}>
+              <Text style={styles.etiket}>Kalori *</Text>
+              <TextInput
+                value={kalori}
+                onChangeText={setKalori}
+                placeholder="Örn: 520 kcal"
+                placeholderTextColor={PALETTE.placeholder}
+                onFocus={() => setOdakliAlan('kalori')}
+                onBlur={() => setOdakliAlan(null)}
+                style={[
+                  styles.input,
+                  odakliAlan === 'kalori' && styles.inputOdakli,
+                ]}
+              />
+            </View>
+          </View>
+
+          <View style={styles.alan}>
             <Text style={styles.etiket}>Görsel URL (İsteğe Bağlı)</Text>
             <TextInput
-              style={styles.input}
-              placeholder="https://... (Boş bırakılırsa varsayılan görsel kullanılır)"
-              placeholderTextColor={COLORS.textMuted}
               value={gorsel}
               onChangeText={setGorsel}
-              autoCapitalize="none"
+              placeholder="https://... (Boş bırakılırsa varsayılan görsel kullanılır)"
+              placeholderTextColor={PALETTE.placeholder}
+              onFocus={() => setOdakliAlan('gorsel')}
+              onBlur={() => setOdakliAlan(null)}
+              style={[
+                styles.input,
+                odakliAlan === 'gorsel' && styles.inputOdakli,
+              ]}
             />
+          </View>
 
+          <View style={styles.alan}>
             <Text style={styles.etiket}>Malzemeler (Her satıra 1 malzeme) *</Text>
             <TextInput
-              style={[styles.input, styles.cokSatirliUzun]}
-              placeholder={'200 g makarna\n2 yemek kaşığı zeytinyağı\nTuz ve karabiber'}
-              placeholderTextColor={COLORS.textMuted}
               value={malzemelerMetni}
               onChangeText={setMalzemelerMetni}
+              placeholder={'200 g makarna\n2 diş sarımsak\n1 yemek kaşığı zeytinyağı'}
+              placeholderTextColor={PALETTE.placeholder}
               multiline
+              textAlignVertical="top"
+              onFocus={() => setOdakliAlan('malzemeler')}
+              onBlur={() => setOdakliAlan(null)}
+              style={[
+                styles.input,
+                styles.malzemeTextarea,
+                odakliAlan === 'malzemeler' && styles.inputOdakli,
+              ]}
             />
+          </View>
 
-            <Text style={styles.etiket}>Hazırlanış Adımları (Her satıra 1 adım) *</Text>
-            <TextInput
-              style={[styles.input, styles.cokSatirliUzun]}
-              placeholder={'Malzemeleri hazırla.\nOrta ateşte sosu pişir.\nSıcak servis et.'}
-              placeholderTextColor={COLORS.textMuted}
-              value={adimlarMetni}
-              onChangeText={setAdimlarMetni}
-              multiline
-            />
-
+          {onKaydet && (
             <TouchableOpacity
-              style={[styles.kaydetButon, kaydediliyor && styles.kaydetButonPasif]}
-              onPress={formuDogrulaVeKaydet}
-              disabled={kaydediliyor}
+              style={styles.kaydetButon}
+              onPress={handleGonder}
               activeOpacity={0.85}
             >
-              {kaydediliyor ? (
-                <ActivityIndicator color={COLORS.surface} />
-              ) : (
-                <Text style={styles.kaydetButonMetni}>Tarifi Kaydet</Text>
-              )}
+              <Text style={styles.kaydetMetni}>Tarifi Kaydet</Text>
             </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  flex: { flex: 1 },
-  icerik: { padding: SPACING.lg, paddingBottom: SPACING.xl },
-  ustBaslik: {
-    color: COLORS.primary,
-    fontSize: FONT_SIZES.xl,
-    fontWeight: '800',
+  container: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
   },
-  altBaslik: {
-    color: COLORS.textSecondary,
-    fontSize: FONT_SIZES.sm,
-    marginTop: 2,
-    marginBottom: SPACING.md,
+  icerik: {
+    width: '100%',
+    maxWidth: 920,
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xl + 40,
   },
-  hataKutusu: {
-    backgroundColor: COLORS.danger + '18',
+  formKart: {
+    backgroundColor: PALETTE.glassSurface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg + 4,
     borderWidth: 1,
-    borderColor: COLORS.danger,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
+    borderColor: PALETTE.border,
+    gap: SPACING.md + 4,
   },
-  hataMetni: {
-    color: COLORS.danger,
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
-  },
-  kart: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md + 2,
-    padding: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  alan: {
+    gap: 8,
   },
   etiket: {
-    color: COLORS.textPrimary,
     fontSize: FONT_SIZES.sm,
     fontWeight: '700',
-    marginBottom: 6,
-    marginTop: SPACING.sm,
+    color: PALETTE.ink,
   },
   ulkeSatir: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginBottom: SPACING.xs,
+    gap: 10,
   },
-  ulkeChip: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
+  ulkeKapsul: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceSoft,
+    backgroundColor: PALETTE.inputBg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.borderStrong,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  ulkeChipAktif: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+  ulkeKapsulAktif: {
+    backgroundColor: PALETTE.primary,
+    borderColor: PALETTE.primary,
   },
-  ulkeChipMetni: {
-    color: COLORS.textSecondary,
+  ulkeMetni: {
     fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
+    fontWeight: '700',
+    color: PALETTE.ink,
   },
-  ulkeChipMetniAktif: { color: COLORS.surface },
+  ulkeMetniAktif: {
+    color: PALETTE.surface,
+  },
   input: {
-    backgroundColor: COLORS.surfaceSoft,
+    backgroundColor: PALETTE.inputBg,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
+    borderColor: PALETTE.borderStrong,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
     fontSize: FONT_SIZES.md,
-    color: COLORS.textPrimary,
+    color: PALETTE.ink,
+    ...(Platform.OS === 'web'
+      ? ({ outlineStyle: 'none' } as any)
+      : null),
   },
-  cokSatirliKisa: { minHeight: 70, textAlignVertical: 'top' },
-  cokSatirliUzun: { minHeight: 96, textAlignVertical: 'top' },
-  yanYana: { flexDirection: 'row', gap: SPACING.md },
-  yarim: { flex: 1 },
+  inputOdakli: {
+    borderColor: PALETTE.primary,
+    backgroundColor: PALETTE.surface,
+  },
+  textarea: {
+    minHeight: 112,
+    borderRadius: RADIUS.lg,
+    paddingTop: 14,
+  },
+  malzemeTextarea: {
+    minHeight: 136,
+    borderRadius: RADIUS.lg,
+    paddingTop: 14,
+    lineHeight: 22,
+  },
+  ikiliSatir: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    flexWrap: 'wrap',
+  },
+  yarimAlan: {
+    flex: 1,
+    minWidth: 220,
+  },
   kaydetButon: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.sm,
-    paddingVertical: SPACING.md + 2,
-    alignItems: 'center',
-    marginTop: SPACING.lg,
+    marginTop: 6,
+    alignSelf: 'flex-end',
+    backgroundColor: PALETTE.primary,
+    paddingHorizontal: 26,
+    paddingVertical: 13,
+    borderRadius: RADIUS.pill,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  kaydetButonPasif: { opacity: 0.7 },
-  kaydetButonMetni: {
-    color: COLORS.surface,
-    fontSize: FONT_SIZES.base,
+  kaydetMetni: {
+    color: PALETTE.surface,
+    fontSize: FONT_SIZES.sm,
     fontWeight: '700',
   },
 });
